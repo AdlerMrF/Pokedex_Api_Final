@@ -17,7 +17,12 @@ use axum::{
 };
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
-use tower_http::{cors::CorsLayer, services::ServeFile};
+use tower_http::{
+    cors::CorsLayer,
+    services::ServeFile,
+    trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer},
+};
+use tracing::Level;
 
 const MAX_TEAM_SIZE: i64 = 6;
 
@@ -82,7 +87,7 @@ impl IntoResponse for ApiError {
             ApiError::NotFound => (StatusCode::NOT_FOUND, "Pokémon não está no time".into()),
             ApiError::Conflict(msg) => (StatusCode::CONFLICT, msg),
             ApiError::Internal(msg) => {
-                eprintln!("Erro interno: {msg}");
+                tracing::error!("Erro interno: {msg}");
                 (StatusCode::INTERNAL_SERVER_ERROR, "Erro interno do servidor".into())
             }
         };
@@ -176,8 +181,27 @@ fn same_ids(current: &[i64], requested: &[i64]) -> bool {
 
 // ===== Handlers =====
 
-async fn health() -> &'static str {
-    "ok"
+// Health que verifica o banco e informa a versão da aplicação.
+async fn health(State(state): State<AppState>) -> Response {
+    let conn = state.db.lock().unwrap();
+    match conn.query_row("SELECT COUNT(*) FROM team", [], |r| r.get::<_, i64>(0)) {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "status": "ok",
+                "version": env!("CARGO_PKG_VERSION"),
+            })),
+        )
+            .into_response(),
+        Err(err) => {
+            tracing::error!("health: banco inacessível: {err}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "status": "error" })),
+            )
+                .into_response()
+        }
+    }
 }
 
 // READ — lista o time
@@ -304,10 +328,24 @@ fn app(conn: Connection, static_dir: PathBuf) -> Router {
         .route_service("/script.js", ServeFile::new(static_dir.join("script.js")))
         // Permite que o frontend no GitHub Pages converse com um backend local.
         .layer(CorsLayer::permissive())
+        // Loga método, rota, status e duração de cada requisição em nível INFO.
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+                .on_response(DefaultOnResponse::new().level(Level::INFO)),
+        )
 }
 
 #[tokio::main]
 async fn main() {
+    // Logs estruturados; o nível vem de RUST_LOG (padrão: info).
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
     let port: u16 = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3000);
     let db_path = env::var("DB_PATH").unwrap_or_else(|_| "data/pokedex.db".into());
     let static_dir = PathBuf::from(env::var("STATIC_DIR").unwrap_or_else(|_| ".".into()));
@@ -317,7 +355,7 @@ async fn main() {
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(addr).await.expect("porta em uso");
-    println!("Pokédex rodando em http://localhost:{port} (banco: {db_path})");
+    tracing::info!("Pokédex rodando em http://localhost:{port} (banco: {db_path})");
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
@@ -416,10 +454,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn api_health_returns_ok() {
+    async fn api_health_returns_ok_and_version() {
         let resp = test_app().oneshot(empty_req("GET", "/api/health")).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
-        assert_eq!(body_bytes(resp).await, b"ok");
+        let body = body_json(resp).await;
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[tokio::test]
+    async fn api_health_returns_503_when_database_fails() {
+        // Conexão sem a tabela `team`: a consulta do health falha.
+        let app = app(Connection::open_in_memory().unwrap(), PathBuf::from("."));
+        let resp = app.oneshot(empty_req("GET", "/api/health")).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body_json(resp).await["status"], "error");
     }
 
     #[tokio::test]
