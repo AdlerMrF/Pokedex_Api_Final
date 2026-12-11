@@ -1,0 +1,16 @@
+groups:
+  - name: pokedex
+    rules:
+      - alert: PokedexForaDoAr
+        expr: up{job="pokedex"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: A API não responde ao Prometheus há 15 segundos
+      - alert: PokedexErrosInternos
+        expr: sum(increase(axum_http_requests_total{job="pokedex",status=~"5.."}[1m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A API respondeu com erro 5xx no último minuto
