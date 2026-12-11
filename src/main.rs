@@ -176,8 +176,27 @@ fn same_ids(current: &[i64], requested: &[i64]) -> bool {
 
 // ===== Handlers =====
 
-async fn health() -> &'static str {
-    "ok"
+// Health que verifica o banco e informa a versão da aplicação.
+async fn health(State(state): State<AppState>) -> Response {
+    let conn = state.db.lock().unwrap();
+    match conn.query_row("SELECT COUNT(*) FROM team", [], |r| r.get::<_, i64>(0)) {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "status": "ok",
+                "version": env!("CARGO_PKG_VERSION"),
+            })),
+        )
+            .into_response(),
+        Err(err) => {
+            tracing::error!("health: banco inacessível: {err}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "status": "error" })),
+            )
+                .into_response()
+        }
+    }
 }
 
 // READ — lista o time
@@ -416,10 +435,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn api_health_returns_ok() {
+    async fn api_health_returns_ok_and_version() {
         let resp = test_app().oneshot(empty_req("GET", "/api/health")).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
-        assert_eq!(body_bytes(resp).await, b"ok");
+        let body = body_json(resp).await;
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[tokio::test]
+    async fn api_health_returns_503_when_database_fails() {
+        // Conexão sem a tabela `team`: a consulta do health falha.
+        let app = app(Connection::open_in_memory().unwrap(), PathBuf::from("."));
+        let resp = app.oneshot(empty_req("GET", "/api/health")).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body_json(resp).await["status"], "error");
     }
 
     #[tokio::test]
