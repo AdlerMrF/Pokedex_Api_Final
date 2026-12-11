@@ -1,0 +1,27 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Obter o código
+        uses: actions/checkout@v7
+      - name: Preparar o Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache das dependências
+        uses: Swatinem/rust-cache@v2
+      - name: Compilar
+        run: cargo build --locked
+      - name: Rodar os testes
+        run: cargo test --locked
