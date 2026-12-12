@@ -307,7 +307,7 @@ function createTeamSlot(member) {
     <button class="team-remove" title="Remover do time" aria-label="Remover do time">&times;</button>
     <img class="team-image" src="${member.sprite || getPokemonSprite(member.pokemon_id)}" alt="" draggable="false">
     <div class="team-name"></div>
-    <input class="team-nickname" data-id="${member.id}" maxlength="20" placeholder="Apelido">
+    <input class="team-nickname" data-id="${member.id}" maxlength="12" placeholder="Apelido">
     <div class="card-types">
       ${member.types.map(t => `<span class="type-badge" style="background: ${getTypeColor(t)}">${t}</span>`).join('')}
     </div>

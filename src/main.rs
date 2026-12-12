@@ -158,8 +158,8 @@ fn clean_nickname(nickname: Option<String>) -> ApiResult<Option<String>> {
     let nickname = nickname
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty());
-    if nickname.as_ref().is_some_and(|n| n.chars().count() > 20) {
-        return Err(ApiError::BadRequest("Apelido deve ter no máximo 20 caracteres".into()));
+    if nickname.as_ref().is_some_and(|n| n.chars().count() > 12) {
+        return Err(ApiError::BadRequest("Apelido deve ter no máximo 12 caracteres".into()));
     }
     Ok(nickname)
 }
@@ -432,10 +432,10 @@ mod tests {
     }
 
     #[test]
-    fn clean_nickname_rejects_more_than_20_chars() {
-        assert!(matches!(clean_nickname(Some("a".repeat(21))), Err(ApiError::BadRequest(_))));
+    fn clean_nickname_rejects_more_than_12_chars() {
+        assert!(matches!(clean_nickname(Some("a".repeat(13))), Err(ApiError::BadRequest(_))));
         // conta caracteres, não bytes
-        assert!(clean_nickname(Some("é".repeat(20))).is_ok());
+        assert!(clean_nickname(Some("é".repeat(12))).is_ok());
     }
 
     #[test]
@@ -469,6 +469,15 @@ mod tests {
         let resp = app.oneshot(empty_req("GET", "/api/health")).await.unwrap();
         assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body_json(resp).await["status"], "error");
+    }
+
+    #[test]
+    fn frontend_uses_same_nickname_limit_as_api() {
+        let script = include_str!("../script.js");
+        assert!(
+            script.contains(r#"maxlength="12""#),
+            "o campo de apelido em script.js deve aceitar no máximo 12 caracteres, como a API"
+        );
     }
 
     #[tokio::test]
