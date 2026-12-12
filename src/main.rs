@@ -471,6 +471,15 @@ mod tests {
         assert_eq!(body_json(resp).await["status"], "error");
     }
 
+    #[test]
+    fn frontend_uses_same_nickname_limit_as_api() {
+        let script = include_str!("../script.js");
+        assert!(
+            script.contains(r#"maxlength="12""#),
+            "o campo de apelido em script.js deve aceitar no máximo 12 caracteres, como a API"
+        );
+    }
+
     #[tokio::test]
     async fn api_add_list_and_delete_member() {
         let app = test_app();
