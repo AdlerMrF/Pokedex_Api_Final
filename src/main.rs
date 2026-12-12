@@ -432,10 +432,10 @@ mod tests {
     }
 
     #[test]
-    fn clean_nickname_rejects_more_than_20_chars() {
-        assert!(matches!(clean_nickname(Some("a".repeat(21))), Err(ApiError::BadRequest(_))));
+    fn clean_nickname_rejects_more_than_12_chars() {
+        assert!(matches!(clean_nickname(Some("a".repeat(13))), Err(ApiError::BadRequest(_))));
         // conta caracteres, não bytes
-        assert!(clean_nickname(Some("é".repeat(20))).is_ok());
+        assert!(clean_nickname(Some("é".repeat(12))).is_ok());
     }
 
     #[test]
