@@ -15,15 +15,29 @@ RUN touch src/main.rs && cargo build --release
 FROM debian:bookworm-slim
 WORKDIR /app
 
+# curl é usado pelo HEALTHCHECK; usuário sem root (UID 10001);
+# /app/data com o dono correto ANTES do VOLUME
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home pokedex \
+    && mkdir -p /app/data \
+    && chown -R pokedex:pokedex /app/data
+
 COPY --from=builder /app/target/release/pokedex /usr/local/bin/pokedex
 COPY index.html style.css script.js ./public/
 
-ENV PORT=80 \
+ENV PORT=8080 \
     DB_PATH=/app/data/pokedex.db \
     STATIC_DIR=/app/public
 
 # O banco SQLite fica em um volume para sobreviver à recriação do container
 VOLUME ["/app/data"]
-EXPOSE 80
+EXPOSE 8080
+
+USER pokedex
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -fsS http://localhost:8080/api/health || exit 1
 
 CMD ["pokedex"]
