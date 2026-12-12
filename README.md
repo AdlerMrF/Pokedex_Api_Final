@@ -82,7 +82,7 @@ Arquivo: [.github/workflows/ci.yml](.github/workflows/ci.yml). Roda em toda Pull
 
 ## Testes automatizados
 
-São 9 testes em `src/main.rs`, com SQLite em memória. Cobrem validação de apelido e de Pokémon, limite de 6 por time, repetidos, reordenação, exclusão e o health com o banco funcionando e com falha.
+São 10 testes em `src/main.rs`, com SQLite em memória. Cobrem validação de apelido e de Pokémon, limite de 6 por time, repetidos, reordenação, exclusão, o health com o banco funcionando e com falha e o limite do apelido igual no frontend e na API.
 
 ```bash
 docker run --rm -v "$PWD":/app -w /app rust:1-slim-bookworm cargo test --locked
@@ -120,7 +120,7 @@ curl http://localhost:8080/api/health
 
 - **Dependências:** a auditoria roda em todo pipeline. A primeira execução sobre o código base encontrou 4 vulnerabilidades, corrigidas com a atualização da `rusqlite` e das demais dependências. O Dependabot propõe atualizações toda semana.
 - **Credenciais:** nenhuma senha no repositório. O pipeline usa o `GITHUB_TOKEN` temporário do GitHub, com permissão de escrita em pacotes só no job que publica.
-- **Branches:** `main` e `develop` recusam push direto e exigem aprovação de outro integrante.
+- **Branches:** `main` e `develop` recusam push direto e exigem aprovação de outro integrante e os jobs `Testes`, `Segurança` e `Imagem` verdes.
 - **Imagem:** build em duas etapas; a imagem final leva só o binário e o frontend.
 
 ## Monitoramento e logs
@@ -132,6 +132,15 @@ curl http://localhost:8080/api/health
 Para identificar uma falha depois da implantação: conferir `/api/health`, ler os logs e, se a versão nova for a causa, fazer o rollback.
 
 ## Evidências do pipeline
+
+### Teste quebrado de propósito ([PR #14](https://github.com/AdlerMrF/Pokedex_Api_Final/pull/14))
+
+| Execução | Resultado | Explicação |
+|---|---|---|
+| [48906677864](https://github.com/AdlerMrF/Pokedex_Api_Final/actions/runs/48906677864) | Falha | O teste `frontend_uses_same_nickname_limit_as_api` mostrou que o frontend aceitava 20 caracteres no apelido, e a API, 12. O job `Imagem` não rodou e o merge ficou bloqueado |
+| [48906829707](https://github.com/AdlerMrF/Pokedex_Api_Final/actions/runs/48906829707) | Sucesso | O campo do frontend passou a aceitar 12 caracteres, e os três jobs passaram |
+
+### Erro de construção da imagem ([PR #2](https://github.com/AdlerMrF/Pokedex_Api_Final/pull/2))
 
 | Execução | Resultado | Explicação |
 |---|---|---|
