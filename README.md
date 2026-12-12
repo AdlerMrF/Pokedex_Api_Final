@@ -14,6 +14,47 @@ API REST para montar e salvar um time de até 6 Pokémon, com frontend próprio 
 
 A aplicação base (API, frontend, Dockerfile e testes iniciais) foi criada por Samuel Maciel Fonseca em [samuelmfonseca/pokedex](https://github.com/samuelmfonseca/pokedex). Este repositório parte dela e acrescenta o pipeline completo, a imagem publicada, o deploy com Docker Compose, a auditoria de segurança e a observabilidade.
 
+## Tecnologias
+
+| Área | Ferramentas |
+|---|---|
+| API | Rust, Axum, SQLite |
+| Frontend | HTML, CSS e JavaScript, com dados da [PokeAPI](https://pokeapi.co) |
+| Artefato | Docker, GitHub Container Registry (GHCR) |
+| CI/CD | GitHub Actions |
+| Segurança | cargo-audit, Dependabot |
+| Observabilidade | `tracing` (logs), Prometheus e Grafana |
+
+## Como executar
+
+Requisito: Docker. A partir do código:
+
+```bash
+git clone -b develop https://github.com/AdlerMrF/Pokedex_Api_Final.git
+cd Pokedex_Api_Final
+docker build -t pokedex .
+docker run -d --name pokedex -e PORT=8080 -p 8080:8080 -v pokedex-data:/app/data pokedex
+```
+
+Abra http://localhost:8080. Para testar a API:
+
+```bash
+curl http://localhost:8080/api/health
+curl -X POST http://localhost:8080/api/team -H "Content-Type: application/json" -d '{"pokemon_id":25,"name":"pikachu","types":["electric"]}'
+curl http://localhost:8080/api/team
+```
+
+Todas as rotas e os códigos de erro estão em [docs/api.md](docs/api.md).
+
+### Configuração
+
+| Variável | Padrão fora do Docker | Uso |
+|---|---|---|
+| `PORT` | `3000` | Porta da API |
+| `DB_PATH` | `data/pokedex.db` | Arquivo do SQLite |
+| `STATIC_DIR` | `.` | Pasta do frontend |
+| `RUST_LOG` | `info` | Nível dos logs |
+
 ## Estratégia de branches (GitFlow)
 
 | Branch | Uso |
@@ -25,3 +66,80 @@ A aplicação base (API, frontend, Dockerfile e testes iniciais) foi criada por 
 | `hotfix/*` | Correção urgente. Sai da `main` e volta para a `main` e a `develop` |
 
 Toda mudança em `main` e `develop` entra por Pull Request, com aprovação de outro integrante.
+
+## Pipeline de CI/CD
+
+Arquivo: [.github/workflows/ci.yml](.github/workflows/ci.yml). Roda em toda Pull Request, em todo push na `main` e na `develop` e em tags `v*`.
+
+| Etapa | Job | O que faz |
+|---|---|---|
+| Construção e teste | `Testes` | Obtém o código, prepara o Rust, compila e roda os testes |
+| Verificação de segurança | `Segurança` | Procura dependências vulneráveis com `cargo audit` |
+| Artefato | `Imagem` | Constrói a imagem, sobe um container e consulta `/api/health` |
+| Entrega | `Imagem` | Publica no GHCR a mesma imagem que foi testada. Não roda em Pull Request |
+
+`Imagem` só começa se `Testes` e `Segurança` passarem. Qualquer falha interrompe o pipeline, e nada é publicado.
+
+## Testes automatizados
+
+São 9 testes em `src/main.rs`, com SQLite em memória. Cobrem validação de apelido e de Pokémon, limite de 6 por time, repetidos, reordenação, exclusão e o health com o banco funcionando e com falha.
+
+```bash
+docker run --rm -v "$PWD":/app -w /app rust:1-slim-bookworm cargo test --locked
+```
+
+## Artefato
+
+Imagem Docker em `ghcr.io/adlermrf/pokedex_api_final`:
+
+| Tag | Origem |
+|---|---|
+| `sha-<commit>` | Cada execução que publica; liga a imagem ao commit exato |
+| `develop` | Último estado da `develop` |
+| `latest` | Último estado da `main` |
+| `X.Y.Z` | Tag `vX.Y.Z` criada na `main` |
+
+## Implantação, atualização e rollback
+
+A implantação usa a imagem pronta do GHCR, sem recompilar. O banco fica no volume `pokedex-data`, separado do container.
+
+```bash
+VERSAO=1.2.0
+docker pull ghcr.io/adlermrf/pokedex_api_final:$VERSAO
+docker rm -f pokedex
+docker run -d --name pokedex --restart unless-stopped -e PORT=8080 -p 8080:8080 \
+  -v pokedex-data:/app/data ghcr.io/adlermrf/pokedex_api_final:$VERSAO
+curl http://localhost:8080/api/health
+```
+
+- **Atualizar:** repetir com a versão nova em `VERSAO`.
+- **Rollback:** repetir com a versão anterior. O time salvo continua no volume.
+- **Conferir:** `/api/health` informa a versão em execução.
+
+## Segurança
+
+- **Dependências:** a auditoria roda em todo pipeline. A primeira execução sobre o código base encontrou 4 vulnerabilidades, corrigidas com a atualização da `rusqlite` e das demais dependências. O Dependabot propõe atualizações toda semana.
+- **Credenciais:** nenhuma senha no repositório. O pipeline usa o `GITHUB_TOKEN` temporário do GitHub, com permissão de escrita em pacotes só no job que publica.
+- **Branches:** `main` e `develop` recusam push direto e exigem aprovação de outro integrante.
+- **Imagem:** build em duas etapas; a imagem final leva só o binário e o frontend.
+
+## Monitoramento e logs
+
+- **Health:** `GET /api/health` consulta o banco e responde 200 com a versão, ou 503 se o banco falhar.
+- **Logs:** `docker logs pokedex` mostra método, rota, status e duração de cada requisição, além dos erros internos.
+- **Métricas e alertas:** a pasta [monitoring](monitoring) traz a configuração do Prometheus, o painel do Grafana e os alertas de API fora do ar e de erro 5xx.
+
+Para identificar uma falha depois da implantação: conferir `/api/health`, ler os logs e, se a versão nova for a causa, fazer o rollback.
+
+## Evidências do pipeline
+
+| Execução | Resultado | Explicação |
+|---|---|---|
+| [48901505643](https://github.com/AdlerMrF/Pokedex_Api_Final/actions/runs/48901505643) | Falha | O job `Imagem` parou com `open Dockerfile: no such file or directory`: o pipeline já construía a imagem, mas o `Dockerfile` não estava no repositório |
+| [48902802188](https://github.com/AdlerMrF/Pokedex_Api_Final/actions/runs/48902802188) | Sucesso | Com o `Dockerfile` incluído na mesma Pull Request ([#2](https://github.com/AdlerMrF/Pokedex_Api_Final/pull/2)), os três jobs passaram |
+
+## Limites conhecidos
+
+- Não há login: existe um único time por instalação.
+- A API aceita requisições de qualquer origem (CORS aberto).
+- O SQLite atende uma única instância. Para rodar várias, seria preciso um banco separado, como o PostgreSQL.
