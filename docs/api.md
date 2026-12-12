@@ -32,7 +32,7 @@ servidor também entrega o frontend estático.
 ```
 
 `nickname` e `sprite` podem ser `null`. `nickname` é opcional e tem no máximo
-20 caracteres (contados por caractere, não por byte).
+12 caracteres (contados por caractere, não por byte).
 
 ## Rotas
 
@@ -62,7 +62,7 @@ curl http://localhost:3000/api/team
 Adiciona um Pokémon ao time.
 
 - **201** — `TeamMember` criado
-- **400** — `pokemon_id <= 0`, `name` vazio ou apelido com mais de 20 caracteres
+- **400** — `pokemon_id <= 0`, `name` vazio ou apelido com mais de 12 caracteres
 - **409** — Pokémon já está no time, ou time já tem 6
 
 ```bash
@@ -89,7 +89,7 @@ curl -i -X PUT http://localhost:3000/api/team/order \
 Altera o apelido de um membro.
 
 - **200** — `TeamMember` atualizado
-- **400** — apelido com mais de 20 caracteres
+- **400** — apelido com mais de 12 caracteres
 - **404** — `id` não está no time
 
 ```bash
@@ -129,7 +129,7 @@ Exceto em `/api/health` e no `DELETE` (204), o corpo de erro é
 | Teste | Verifica |
 |---|---|
 | `clean_nickname_trims_and_treats_blank_as_none` | Apelido é aparado; em branco vira `None` |
-| `clean_nickname_rejects_more_than_20_chars` | Rejeita mais de 20 caracteres; conta caracteres, não bytes |
+| `clean_nickname_rejects_more_than_12_chars` | Rejeita mais de 12 caracteres; conta caracteres, não bytes |
 | `validate_new_member_rejects_invalid_id_or_blank_name` | Exige `pokemon_id > 0` e `name` não vazio |
 | `same_ids_ignores_order_but_not_content` | Comparação de ids ignora ordem, não conteúdo |
 | `api_health_returns_ok_and_version` | `/api/health` responde 200 com `status` e `version` |
