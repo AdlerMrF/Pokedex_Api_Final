@@ -158,8 +158,8 @@ fn clean_nickname(nickname: Option<String>) -> ApiResult<Option<String>> {
     let nickname = nickname
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty());
-    if nickname.as_ref().is_some_and(|n| n.chars().count() > 20) {
-        return Err(ApiError::BadRequest("Apelido deve ter no máximo 20 caracteres".into()));
+    if nickname.as_ref().is_some_and(|n| n.chars().count() > 12) {
+        return Err(ApiError::BadRequest("Apelido deve ter no máximo 12 caracteres".into()));
     }
     Ok(nickname)
 }
