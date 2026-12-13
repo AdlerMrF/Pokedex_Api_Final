@@ -1034,3 +1034,30 @@ body.dragging-pokemon .team-slot.empty {
         transform: none;
     }
 }
+
+/* ===== Visual por tipo ===== */
+.pokemon-card {
+    --card-type: var(--border);
+    border-color: color-mix(in srgb, var(--card-type) 45%, var(--border));
+}
+
+.pokemon-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--card-type);
+    pointer-events: none;
+}
+
+.pokemon-card:hover {
+    border-color: var(--card-type);
+    box-shadow: 0 12px 28px var(--shadow),
+                0 0 22px color-mix(in srgb, var(--card-type) 55%, transparent);
+}
+
+.card-image-container::before {
+    background: radial-gradient(circle, color-mix(in srgb, var(--card-type) 35%, transparent), transparent 70%);
+}
