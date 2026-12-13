@@ -21,3 +21,6 @@ docs
 # Rascunhos
 *.log
 *.tmp
+.env
+.git
+target
