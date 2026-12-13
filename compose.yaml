@@ -1,4 +1,4 @@
-﻿services:
+services:
   pokedex:
     image: ghcr.io/adlermrf/pokedex_api_final:${POKEDEX_TAG:-latest}
     build: .
