@@ -124,7 +124,7 @@ Exceto em `/api/health` e no `DELETE` (204), o corpo de erro é
 
 ## Testes
 
-`cargo test --locked` — **9 testes**.
+`cargo test --locked` — **10 testes**.
 
 | Teste | Verifica |
 |---|---|
@@ -137,3 +137,4 @@ Exceto em `/api/health` e no `DELETE` (204), o corpo de erro é
 | `api_add_list_and_delete_member` | Ciclo criar, listar, remover e 404 ao remover de novo |
 | `api_rejects_duplicate_and_seventh_member` | Rejeita duplicado e o sétimo membro |
 | `api_reorder_requires_exact_ids` | Reordena com os ids exatos; rejeita listas erradas |
+| `frontend_uses_same_nickname_limit_as_api` | O campo de apelido do frontend usa o mesmo limite de 12 caracteres da API |
