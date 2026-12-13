@@ -443,6 +443,7 @@ function createPokemonCard(pokemon) {
 
   const primaryType = pokemon.types[0];
   const bgColor = getTypeColor(primaryType);
+  card.style.setProperty('--card-type', bgColor);
 
   const imageSrc = pokemon.officialArtwork || getPokemonSprite(pokemon.id);
 
